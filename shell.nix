@@ -15,6 +15,10 @@ let py312 = pkgs.python312;
       else pkgs.lib.concatStrings [ " --with " (pkgs.lib.concatStringsSep "," poetryExtras) ]
     );
 in
+# napari, and so viewing, is installed on macOS only (pyproject.toml marks it and PyQt6
+# sys_platform == 'darwin'), and the shell is used on macOS only; elsewhere it stops here,
+# before anything is built or installed.
+assert pkgs.stdenv.isDarwin || throw "nuclei-vis-napari: the development shell and viewing with napari are supported on macOS only. See README.md, Platforms.";
 pkgs.mkShell {
   name = "nuclei-vis-napari-env";
   buildInputs = [ pkgs.poetry ] ++ (if dev then [
