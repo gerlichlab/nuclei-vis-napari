@@ -17,8 +17,8 @@ In general, the name of the folder to drop doesn't matter (e.g., `images_all`, a
 <a href="subfolders-structure"></a>
 * contain __three subfolders__ (_note_: there may well be many _more_ contents, but the following three items _must_ be present):
     * `nuc_images`: images (2D), used as input to image segmentation to find nuclei
-    * `nuc_masks`: "images" (2D), encoding the subregions of each image deemed to be nuclei. 0 a non-nuclear pixel while positive integer indicates membership of the pixel in a particular nucleus (corresponding to a `label` value in the corresponding points/labels file for the particular field of view in question).
-    * `nuclear_masks_visualisation` (or `_nuclear_masks_visualisation`, as named by older versions of `looptrace`): table-like files (CSV), for now, with a `label` column indicating _which_ nucleus a record represents, and `yc` and `xc` columns giving y- and x-coordinates, respectively, for the centroid of a particular nuclear region. If both names are present, the one without the underscore is used.
+    * `nuc_masks`: "images" (2D), encoding the subregions of each image deemed to be nuclei. 0 a non-nuclear pixel while positive integer indicates membership of the pixel in a particular nucleus (corresponding to a `nucleus_id` value, or `label` from `looptrace` before 0.27.0, in the corresponding points/labels file for the particular field of view in question).
+    * `nuclear_masks_visualisation` (or `_nuclear_masks_visualisation`, as named by older versions of `looptrace`): table-like files (CSV), for now, with a `nucleus_id` column indicating _which_ nucleus a record represents, and `y_center_px` and `x_center_px` columns giving y- and x-coordinates, respectively, for the centroid of a particular nuclear region. `looptrace` before 0.27.0 named these columns `label`, `yc` and `xc`, and the plugin reads those too. If both names are present, the one without the underscore is used.
 
 ### What you should see
 A Napari window with a single slider (corresponding to field of view) should result, with three layers with names along the lines of "images" or "max_z_projection", "masks", and "labels". 
@@ -42,7 +42,7 @@ __Dimensionality...__
 * Each `.zarr` should either be an array itself, or be a group with the array in a single `0` subfolder. Either zarr format will do: format 2 marks an array with `.zarray` and a group with `.zgroup`, format 3 marks both with `zarr.json`.
 * In general, you probably want the fields of view to match up among the three types of files involved (images, masks, points/labels), and to be numbered $1, 2, ..., N$, $N$ being the number of fields of view in your experiment (or whatever subset of the experiment you want to visualise). 
 * Each image or masks ZARR should in general be 2D or 5D, each of the first three axes having length 1 if 5D.
-* Each points/labels file should have first column unnamed, just as row index; other columns should be `label` (unique per row, natural numbers), then `yc` and `xc` as nonnegative real numbers giving 2D coordinates of nucleus center.
+* Each points/labels file should have the columns `nucleus_id` (unique per row, natural numbers), then `y_center_px` and `x_center_px` as nonnegative real numbers giving 2D coordinates of nucleus center, as `looptrace` 0.27.0 writes it. A file from an earlier `looptrace`, with a first column unnamed, just as row index, and then `label`, `yc` and `xc`, is read too. Any other column is ignored.
 
 ### Frequently asked questions (FAQ)
 1. Why __max z projection__?\

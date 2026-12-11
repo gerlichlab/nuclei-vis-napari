@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -20,12 +21,20 @@ from .type_aliases import PathLike
 LOOPTRACE_NAPARI_NUCLEI_CHANNEL_ENV_VAR = "LOOPTRACE_NAPARI_NUCLEI_CHANNEL"
 
 
-class NuclusDataKey(Enum):
-    """Columns of CSV or similar 'key'-like to store coordinates of a point"""
+class NuclearMasksColumns(NamedTuple):
+    """The columns of a nuclear masks CSV: a nucleus' number, and its centroid's y and x."""
 
-    Label = "label"
-    CenterY = "yc"
-    CenterX = "xc"
+    nucleus: str
+    y: str
+    x: str
+
+
+# The column names looptrace has given the nuclear masks CSV, newest first.
+# looptrace 0.27.0 renamed them, and dropped the unnamed row number before them.
+NUCLEAR_MASKS_COLUMN_SETS: tuple[NuclearMasksColumns, ...] = (
+    NuclearMasksColumns(nucleus="nucleus_id", y="y_center_px", x="x_center_px"),
+    NuclearMasksColumns(nucleus="label", y="yc", x="xc"),
+)
 
 
 class NucleiDataSubfolders(Enum):
@@ -97,7 +106,7 @@ class NucleiDataSubfolders(Enum):
             masks = read_zarr(masks_fp)
             centers_fp: Path = centers_paths[fov]
             logging.debug("Reading nuclei centers: %s", centers_fp)
-            centers = _read_csv(centers_fp)
+            centers = read_nuclear_masks_csv(centers_fp)
             bundles[fov] = NucleiVisualisationData(
                 image=image, masks=masks, centers=centers
             )
@@ -280,14 +289,46 @@ def max_project_z(img: PixelArray) -> PixelArray:
     return np.max(img, axis=0)
 
 
-def _read_csv(fp: Path) -> list[tuple[NucleusNumber, ImagePoint2D]]:
+def read_nuclear_masks_csv(fp: PathLike) -> list[tuple[NucleusNumber, ImagePoint2D]]:
+    """Read the nuclei of one field of view from its nuclear masks CSV.
+
+    Parameters
+    ----------
+    fp : PathLike
+        Path to the CSV, as looptrace writes it, with either set of column
+        names it has used: ``nucleus_id``, ``y_center_px`` and ``x_center_px``
+        from looptrace 0.27.0 on, or ``label``, ``yc`` and ``xc`` before it.
+
+    Returns
+    -------
+    list of tuple[NucleusNumber, ImagePoint2D]
+        Each nucleus' number, its label in the masks, with its centroid.
+
+    Raises
+    ------
+    ValueError
+        If the CSV has neither set of column names.
+
+    """
     logging.debug("Reading CSV: %s", fp)
-    df = pd.read_csv(fp, index_col=0)
+    # No index column: from looptrace 0.27.0 on, the first column is the nucleus'
+    # number. Earlier versions wrote an unnamed row number first, which is read
+    # as a column of its own, one that nothing selects.
+    df = pd.read_csv(fp)
+    columns = next(
+        (cols for cols in NUCLEAR_MASKS_COLUMN_SETS if set(cols) <= set(df.columns)),
+        None,
+    )
+    if columns is None:
+        accepted = " or ".join(", ".join(cols) for cols in NUCLEAR_MASKS_COLUMN_SETS)
+        raise ValueError(
+            f"Nuclear masks CSV {fp} has columns {list(df.columns)}; expected {accepted}"
+        )
 
     # preserves data type of this column / field, .iterrows() seems to lose it.
-    nuclei = df[NuclusDataKey.Label.value]
-    ys = df[NuclusDataKey.CenterY.value]
-    xs = df[NuclusDataKey.CenterX.value]
+    nuclei = df[columns.nucleus]
+    ys = df[columns.y]
+    xs = df[columns.x]
 
     return [
         (NucleusNumber(n), ImagePoint2D(y=y, x=x))

@@ -13,13 +13,18 @@ from nuclei_vis_napari import get_package_examples_folder
 from nuclei_vis_napari.data_bundles import (
     NucleiDataSubfolders,
     NucleiVisualisationData,
-    NuclusDataKey,
 )
 from nuclei_vis_napari.reader import get_reader
 
 EXPECTED_FIELDS_OF_VIEW: list[FieldOfViewFrom1] = [
     FieldOfViewFrom1(raw_fov) for raw_fov in [1, 2]
 ]
+
+# The example's CSVs are as looptrace wrote them before 0.27.0: an unnamed row
+# number, then these columns.
+NUCLEUS_COLUMN = "label"
+CENTER_Y_COLUMN = "yc"
+CENTER_X_COLUMN = "xc"
 
 
 def test_read_all_from_root_is_correct_on_example(wrap_path):
@@ -33,10 +38,8 @@ def test_read_all_from_root_is_correct_on_example(wrap_path):
     )
     read_centers_file = lambda fov: [  # noqa: E731
         (
-            NucleusNumber(int(row[NuclusDataKey.Label.value])),
-            ImagePoint2D(
-                y=row[NuclusDataKey.CenterY.value], x=row[NuclusDataKey.CenterX.value]
-            ),
+            NucleusNumber(int(row[NUCLEUS_COLUMN])),
+            ImagePoint2D(y=row[CENTER_Y_COLUMN], x=row[CENTER_X_COLUMN]),
         )
         for _, row in pd.read_csv(get_centers_file(fov), index_col=0).iterrows()
     ]
@@ -77,10 +80,8 @@ def test_layers_are_correct_on_example():
         labels: list[int] = []
         df = pd.read_csv(fp, index_col=0)
         for _, row in df.iterrows():
-            coordinates.append(
-                [row[NuclusDataKey.CenterY.value], row[NuclusDataKey.CenterX.value]]
-            )
-            labels.append(row[NuclusDataKey.Label.value])
+            coordinates.append([row[CENTER_Y_COLUMN], row[CENTER_X_COLUMN]])
+            labels.append(row[NUCLEUS_COLUMN])
         return coordinates, labels
 
     # Validate the image layer.
