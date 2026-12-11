@@ -37,6 +37,7 @@ __Dimensionality...__
 * _2_: all good; this is the expectation/default.
 
 ### Other details and troubleshooting
+* If napari says that no reader is available for a folder holding some of the [three subfolders](#subfolders-structure), the plugin says why, as a warning, in the terminal from which napari was started: a subfolder that is missing, or under a name the plugin doesn't know, no field of view in all three, or a folder it can't list. A folder holding none of the three is declined without a word, since napari asks every plugin about every folder dropped; started as `napari -vv`, napari prints why for that too.
 * Each relevant file, regardless of which kind of data are inside, should have a basename like `PXXXX`, where `XXXX` corresponds to the 1-based integer index of the field of view, left-padded with zeroes, e.g. P0001.
 * Each image or masks file should have a `.zarr` extension.
 * Each points/labels file should have a `.nuclear_masks.csv` extension.

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Find the nuclear masks CSVs in the folder looptrace 0.27.0 publishes them in, `nuclear_masks_visualization`. The plugin looked only for `nuclear_masks_visualisation`, as looptrace 0.26 named it, and `_nuclear_masks_visualisation`, as older versions did, and so declined a 0.27.0 `B03_NUCLEI_SEGMENTATION` folder. All three names are accepted; if more than one is present, the first in that order is read.
 
 ### Changed
+* A folder holding some, but not all, of the three subfolders is refused at WARNING, where it was refused at DEBUG, which napari prints only when started with `-vv`. napari said only that no reader was available, so a looptrace release that renamed a subfolder, as 0.27.0 did, looked like a broken plugin. The message names the missing subfolder under each name it is accepted under: `nuclear_masks_visualization (or nuclear_masks_visualisation or _nuclear_masks_visualisation)`. A folder holding none of them is still declined at DEBUG, since napari asks every plugin about every folder dropped.
 * The user guide says that a mask store may hold more than the masks at `0`, and that the rest is ignored, such as the `z_extent` group in which looptrace keeps each nucleus' extent in z for 3D nuclear membership ([looptrace issue 519](https://github.com/gerlichlab/looptrace/issues/519)). The masks are shown in 2D, and a test checks that the group changes nothing drawn.
 
 ### Removed

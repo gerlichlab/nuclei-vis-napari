@@ -30,11 +30,12 @@ class _Refusal(NamedTuple):
     Most refusals are DEBUG, and must be: napari calls ``get_reader`` on every
     plugin for every drop, so declining someone else's data has to be silent.
 
-    A refusal reached AFTER all three subfolders were found is different. That
-    folder looks exactly like nuclei data, so it is almost certainly the one the
-    user meant, and napari reports only "no reader available" -- which hides a
-    cause they could act on (a permission bit, a duplicated field of view) behind
-    a message about the plugin. Those are WARNING.
+    A refusal of a folder holding any of the three subfolders is different. That
+    folder looks like nuclei data, so it is almost certainly the one the user
+    meant, and napari reports only "no reader available" -- which hides a cause
+    they could act on (a permission bit, a duplicated field of view, a subfolder
+    missing or under a name this plugin doesn't know) behind a message about the
+    plugin. Those are WARNING.
     """
 
     why: str
@@ -50,24 +51,28 @@ def _why_not_readable(path: Path) -> Optional[_Refusal]:
     """
     # Each of the subpaths to parse must be an extant folder.
     missing = [
-        member.value
-        for member in NucleiDataSubfolders
-        if not member.is_present_within(path)
+        member for member in NucleiDataSubfolders if not member.is_present_within(path)
     ]
     if missing:
         # Name what is missing, not all three: for a while the common case will
         # be an analysis folder produced before looptrace published nuc_images,
         # where every other subfolder is present and correct. Listing all three
-        # made that read like a malformed folder rather than an old one.
-        why = f"Not a folder: {', '.join(missing)}, under {path}"
-        if NucleiDataSubfolders.IMAGES.value in missing:
+        # made that read like a malformed folder rather than an old one. A
+        # subfolder with more than one accepted name is named with each, so a
+        # folder named otherwise -- as a looptrace release that renames one again
+        # would -- reads as what it is.
+        why = f"Not a folder: {', '.join(map(_describe, missing))}, under {path}"
+        if NucleiDataSubfolders.IMAGES in missing:
             why += (
                 f". If this is a looptrace analysis folder,"
                 f" {NucleiDataSubfolders.IMAGES.value} is published only by newer"
                 " versions of the pipeline; resuming the run republishes it from"
                 " cached task output, or use an analysis from a newer run"
             )
-        return _Refusal(why)
+        # With none of the three, this isn't nuclei data, and declining it stays
+        # silent. With some, it is almost certainly the folder the user meant.
+        some_present = len(missing) < len(NucleiDataSubfolders)
+        return _Refusal(why, logging.WARNING if some_present else logging.DEBUG)
 
     # ...and they must describe at least one field of view IN COMMON. Checked
     # here rather than left to the parse, because returning a reader is a claim
@@ -84,6 +89,12 @@ def _why_not_readable(path: Path) -> Optional[_Refusal]:
             logging.WARNING,
         )
     return None
+
+
+def _describe(subfolder: NucleiDataSubfolders) -> str:
+    """Name a subfolder by its preferred name, and any other it is accepted under."""
+    preferred, *others = subfolder.names
+    return f"{preferred} (or {' or '.join(others)})" if others else preferred
 
 
 def get_reader(path: PathOrPaths) -> Optional[Reader]:

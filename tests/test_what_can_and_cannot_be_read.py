@@ -106,6 +106,9 @@ def test_required_elements_cannot_be_read_individually(example_path, wrap_path, 
     assert obs_msg.startswith("Not a folder: ")
     for member in NucleiDataSubfolders:
         assert member.value in obs_msg
+    # With none of the three, it isn't nuclei data, and napari asks every plugin
+    # about every drop, so declining it is silent.
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
 
 @pytest.mark.parametrize(

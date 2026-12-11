@@ -228,6 +228,36 @@ def test_pipeline_layout_missing_subfolder_means_data_cannot_be_read(
 
 
 @pytest.mark.parametrize(
+    ("subfolder", "named"),
+    [
+        ("nuc_images", "nuc_images"),
+        ("nuc_masks", "nuc_masks"),
+        (
+            "nuclear_masks_visualization",
+            "nuclear_masks_visualization (or nuclear_masks_visualisation or _nuclear_masks_visualisation)",
+        ),
+    ],
+)
+def test_a_missing_subfolder_is_a_warning_naming_it(
+    pipeline_example, caplog, subfolder, named
+):
+    """The other two subfolders make this the folder the user meant, so say why it isn't read.
+
+    napari reports only "no reader available". A refusal at DEBUG, as it was,
+    let a looptrace release that renamed a subfolder look like a broken plugin.
+    Each name the subfolder is accepted under is given, so that a folder under
+    any other name reads as what it is.
+    """
+    shutil.rmtree(pipeline_example / subfolder)
+    with caplog.at_level(logging.DEBUG):
+        assert get_reader(pipeline_example) is None
+    (record,) = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert record.getMessage().startswith(
+        f"Not a folder: {named}, under {pipeline_example}"
+    )
+
+
+@pytest.mark.parametrize(
     ("preferred", "other"),
     list(itertools.combinations(NucleiDataSubfolders.CENTERS.names, 2)),
 )
@@ -380,3 +410,4 @@ def test_a_folder_predating_published_images_says_so(
     assert "Not a folder: nuc_images" in caplog.text
     assert "resuming the run republishes it" in caplog.text
     assert "nuc_masks" not in caplog.text
+    assert any(r.levelno == logging.WARNING for r in caplog.records)
