@@ -14,6 +14,8 @@ For output of the `looptrace` pipeline, that folder is the nuclei segmentation b
 `looptrace` before 0.27.0 named the last folder `nuclear_masks_visualisation`, which works as well.
 Each analysis folder holds its own segmentation (with its own parameters), so drop the `B03_NUCLEI_SEGMENTATION` folder of the particular analysis you want to view.
 
+To try the plugin without an analysis, drop the example it ships with, [`nuclei_vis_napari/examples/images__example_1`](../nuclei_vis_napari/examples/images__example_1): two fields of view, laid out as `looptrace` 0.27.0 publishes `B03_NUCLEI_SEGMENTATION`.
+
 In general, the name of the folder to drop doesn't matter (e.g., `images_all`, as produced by older versions of `looptrace`, works too), but that folder must...
 <a href="subfolders-structure"></a>
 * contain __three subfolders__ (_note_: there may well be many _more_ contents, but the following three items _must_ be present):

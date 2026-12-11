@@ -1,8 +1,16 @@
-"""Test case generation via automatic parameterisation"""
+"""Test case generation via automatic parameterisation, and the legacy example"""
 
+import shutil
 from pathlib import Path
 
+import pytest
 from hypothesis import HealthCheck, settings
+
+from nuclei_vis_napari import get_package_examples_folder
+
+# The CSVs of the example as it shipped before looptrace 0.27.0. The stores of the
+# example are the same in every layout, so only the CSVs are kept.
+LEGACY_CSVS = Path(__file__).parent / "data" / "legacy" / "_nuclear_masks_visualisation"
 
 # The first test to generate data in a process pays hypothesis' one-time
 # start-up, which includes scanning the modules in play for literal constants.
@@ -26,3 +34,18 @@ def pytest_generate_tests(metafunc):
     """Inject parameterisation into discovered test function."""
     if "wrap_path" in metafunc.fixturenames:
         metafunc.parametrize("wrap_path", [str, Path])
+
+
+@pytest.fixture
+def legacy_example(tmp_path) -> Path:
+    """The bundled example as it shipped before looptrace 0.27.0, in the oldest layout.
+
+    Its CSVs are in `_nuclear_masks_visualisation/`, as older looptrace named
+    that folder, in the form looptrace wrote them before 0.27.0: an unnamed
+    row number, then `label`, `yc` and `xc`. The images and masks are the example's.
+    """
+    example = get_package_examples_folder() / "images__example_1"
+    root = tmp_path / "legacy" / example.name
+    shutil.copytree(example, root, ignore=shutil.ignore_patterns("nuclear_masks_*"))
+    shutil.copytree(LEGACY_CSVS, root / LEGACY_CSVS.name)
+    return root

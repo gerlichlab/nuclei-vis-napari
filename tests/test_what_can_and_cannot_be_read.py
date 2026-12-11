@@ -180,11 +180,8 @@ def example_with_disjoint_fovs(tmp_path):
     """
     root = tmp_path / EXAMPLE_FOLDERS[0].name
     shutil.copytree(EXAMPLE_FOLDERS[0], root)
-    centers = next(
-        p
-        for p in root.iterdir()
-        if p.is_dir() and "nuclear_masks_visualisation" in p.name
-    )
+    centers = NucleiDataSubfolders.CENTERS.relpath(root)
+    assert centers.is_dir(), f"The example has no centroid folder: {centers}"
     for i, fp in enumerate(sorted(centers.iterdir())):
         fp.rename(fp.with_name(fp.name.replace(fp.name.split(".")[0], f"P{9990 + i}")))
     return root

@@ -9,15 +9,15 @@ from gertils.types import NucleusNumber
 from nuclei_vis_napari import get_package_examples_folder
 from nuclei_vis_napari.data_bundles import read_nuclear_masks_csv
 
-# The bundled example's CSVs are as looptrace wrote them before 0.27.0: an unnamed
-# row number, then `label`, `yc` and `xc`. The test data holds the same nuclei as
-# 0.27.0 writes them: no row number, and `nucleus_id`, `y_center_px` and
-# `x_center_px`.
-BEFORE_0_27_0 = (
-    get_package_examples_folder() / "images__example_1" / "_nuclear_masks_visualisation"
-)
+# The bundled example's CSVs are as looptrace 0.27.0 writes them: `nucleus_id`,
+# `y_center_px` and `x_center_px`. The legacy test data holds the same nuclei as
+# looptrace wrote them before 0.27.0: an unnamed row number, then `label`, `yc`
+# and `xc`.
 FROM_0_27_0 = (
-    Path(__file__).parent / "data" / "looptrace_0.27.0" / "nuclear_masks_visualization"
+    get_package_examples_folder() / "images__example_1" / "nuclear_masks_visualization"
+)
+BEFORE_0_27_0 = (
+    Path(__file__).parent / "data" / "legacy" / "_nuclear_masks_visualisation"
 )
 
 # Per field of view: the number of nuclei, numbered from 1, and the first and last

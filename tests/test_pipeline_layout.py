@@ -15,17 +15,13 @@ from nuclei_vis_napari import data_bundles, get_package_examples_folder
 from nuclei_vis_napari.data_bundles import NucleiDataSubfolders
 from nuclei_vis_napari.reader import get_reader
 
-LEGACY_EXAMPLE = get_package_examples_folder() / "images__example_1"
+EXAMPLE = get_package_examples_folder() / "images__example_1"
 PIPELINE_FOLDER_NAME = "B03_NUCLEI_SEGMENTATION"
-# The example's CSVs as looptrace 0.27.0 writes them.
-CSVS_0_27_0 = (
-    Path(__file__).parent / "data" / "looptrace_0.27.0" / "nuclear_masks_visualization"
-)
 
 
 @pytest.fixture
 def pipeline_example(tmp_path) -> Path:
-    """Rearrange the bundled example the way looptrace 0.27.0's nuclei segmentation block publishes it.
+    """The bundled example, in the folder looptrace 0.27.0's nuclei segmentation block publishes it in.
 
     `nuc_images/` is a plain directory of per-field-of-view stores, which is what
     the pipeline writes: checked against four published analysis folders,
@@ -34,24 +30,23 @@ def pipeline_example(tmp_path) -> Path:
     testing a layout the pipeline does not produce, and would keep passing if the
     reader came to depend on group metadata that real data lacks.
 
-    The CSVs are named, and laid out, as 0.27.0 writes them, in
+    The example is laid out as 0.27.0 publishes the folder, with its CSVs in
     `nuclear_masks_visualization/`.
     """
     root = tmp_path / PIPELINE_FOLDER_NAME
-    shutil.copytree(LEGACY_EXAMPLE, root, ignore=shutil.ignore_patterns("_nuclear*"))
-    shutil.copytree(CSVS_0_27_0, root / "nuclear_masks_visualization")
+    shutil.copytree(EXAMPLE, root)
     return root
 
 
 @pytest.fixture
-def pipeline_example_0_26(tmp_path) -> Path:
-    """The bundled example as looptrace 0.26 published it.
+def pipeline_example_0_26(tmp_path, legacy_example) -> Path:
+    """The legacy example as looptrace 0.26 published it.
 
     The CSVs have their columns before 0.27.0, after an unnamed row number, in
     `nuclear_masks_visualisation/`.
     """
     root = tmp_path / PIPELINE_FOLDER_NAME
-    shutil.copytree(LEGACY_EXAMPLE, root)
+    shutil.copytree(legacy_example, root)
     (root / "_nuclear_masks_visualisation").rename(root / "nuclear_masks_visualisation")
     return root
 
@@ -150,11 +145,21 @@ def test_pipeline_layout_can_be_read(pipeline_example_any_form, wrap_path):
     assert callable(read_data), f"Expected to be able to parse data from {folder}"
 
 
-@pytest.fixture(params=[*PIPELINE_EXAMPLES, "legacy"])
+# Every layout but the bundled example's: the pipeline's, and the oldest one.
+OTHER_LAYOUTS = [*PIPELINE_EXAMPLES, "legacy_example"]
+
+
+@pytest.fixture(params=["example", *OTHER_LAYOUTS])
 def example_any_layout(request) -> Path:
-    """Each pipeline layout, and the bundled example, as older looptrace laid it out."""
-    if request.param == "legacy":
-        return LEGACY_EXAMPLE
+    """The bundled example, and the same nuclei in each other layout."""
+    if request.param == "example":
+        return EXAMPLE
+    return request.getfixturevalue(request.param)
+
+
+@pytest.fixture(params=OTHER_LAYOUTS)
+def example_other_layout(request) -> Path:
+    """The bundled example's nuclei in each layout but its own."""
     return request.getfixturevalue(request.param)
 
 
@@ -178,9 +183,9 @@ def test_each_layout_gives_the_nuclei_and_their_centroids(example_any_layout):
     assert points[-1] == [1, 1759.2978596908442, 1971.8495838287752]
 
 
-def _assert_same_layers_as_legacy_layout(folder: Path) -> None:
+def _assert_same_layers_as_example(folder: Path) -> None:
     observed = get_reader(folder)(folder)  # type: ignore[misc]
-    expected = get_reader(LEGACY_EXAMPLE)(LEGACY_EXAMPLE)  # type: ignore[misc]
+    expected = get_reader(EXAMPLE)(EXAMPLE)  # type: ignore[misc]
     assert len(observed) == len(expected)
     for (obs_data, obs_params, obs_type), (exp_data, exp_params, exp_type) in zip(
         observed, expected, strict=True
@@ -190,10 +195,8 @@ def _assert_same_layers_as_legacy_layout(folder: Path) -> None:
         assert np.array_equal(obs_data, exp_data)
 
 
-def test_pipeline_layout_gives_same_layers_as_legacy_layout(
-    pipeline_example_any_form,
-):
-    _assert_same_layers_as_legacy_layout(pipeline_example_any_form)
+def test_each_layout_gives_the_same_layers_as_the_example(example_other_layout):
+    _assert_same_layers_as_example(example_other_layout)
 
 
 def test_a_z_extent_group_in_a_mask_store_is_ignored(pipeline_example_zarr_v3):
@@ -216,7 +219,7 @@ def test_a_z_extent_group_in_a_mask_store_is_ignored(pipeline_example_zarr_v3):
             extent = np.where(labels > 0, z, np.nan).astype(np.float32)
             group.create_array(name, data=extent)
         assert _node_type(store / "z_extent" / "top") == "array"
-    _assert_same_layers_as_legacy_layout(pipeline_example_zarr_v3)
+    _assert_same_layers_as_example(pipeline_example_zarr_v3)
 
 
 @pytest.mark.parametrize("subfolder", [m.value for m in NucleiDataSubfolders])
