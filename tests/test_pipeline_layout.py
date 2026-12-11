@@ -1,5 +1,6 @@
 """Tests for reading nuclei data as published by the looptrace pipeline (B03_NUCLEI_SEGMENTATION)"""
 
+import itertools
 import json
 import logging
 import shutil
@@ -16,11 +17,15 @@ from nuclei_vis_napari.reader import get_reader
 
 LEGACY_EXAMPLE = get_package_examples_folder() / "images__example_1"
 PIPELINE_FOLDER_NAME = "B03_NUCLEI_SEGMENTATION"
+# The example's CSVs as looptrace 0.27.0 writes them.
+CSVS_0_27_0 = (
+    Path(__file__).parent / "data" / "looptrace_0.27.0" / "nuclear_masks_visualization"
+)
 
 
 @pytest.fixture
 def pipeline_example(tmp_path) -> Path:
-    """Rearrange the bundled example the way looptrace's nuclei segmentation block publishes it.
+    """Rearrange the bundled example the way looptrace 0.27.0's nuclei segmentation block publishes it.
 
     `nuc_images/` is a plain directory of per-field-of-view stores, which is what
     the pipeline writes: checked against four published analysis folders,
@@ -28,6 +33,22 @@ def pipeline_example(tmp_path) -> Path:
     zarr group and carries no `.zgroup`; a fixture that wrote one would be
     testing a layout the pipeline does not produce, and would keep passing if the
     reader came to depend on group metadata that real data lacks.
+
+    The CSVs are named, and laid out, as 0.27.0 writes them, in
+    `nuclear_masks_visualization/`.
+    """
+    root = tmp_path / PIPELINE_FOLDER_NAME
+    shutil.copytree(LEGACY_EXAMPLE, root, ignore=shutil.ignore_patterns("_nuclear*"))
+    shutil.copytree(CSVS_0_27_0, root / "nuclear_masks_visualization")
+    return root
+
+
+@pytest.fixture
+def pipeline_example_0_26(tmp_path) -> Path:
+    """The bundled example as looptrace 0.26 published it.
+
+    The CSVs have their columns before 0.27.0, after an unnamed row number, in
+    `nuclear_masks_visualisation/`.
     """
     root = tmp_path / PIPELINE_FOLDER_NAME
     shutil.copytree(LEGACY_EXAMPLE, root)
@@ -105,26 +126,62 @@ def test_the_format_3_fixture_really_writes_format_3(pipeline_example_zarr_v3):
         assert _node_type(store / "0") == "array", f"{store} has no array at 0"
 
 
-@pytest.fixture(params=["pipeline_example", "pipeline_example_zarr_v3"])
-def pipeline_example_either_zarr_format(request) -> Path:
-    """The pipeline layout as bundled, in zarr format 2, and rewritten in 3.
+PIPELINE_EXAMPLES = [
+    "pipeline_example",
+    "pipeline_example_zarr_v3",
+    "pipeline_example_0_26",
+]
 
-    The format must not change what the user sees, so the tests that say what
-    the reader gives run against both rather than against one each.
+
+@pytest.fixture(params=PIPELINE_EXAMPLES)
+def pipeline_example_any_form(request) -> Path:
+    """The pipeline layout of looptrace 0.27.0, in zarr format 2 and 3, and that of 0.26.
+
+    Neither the format nor the looptrace version that published the folder may
+    change what the user sees, so the tests that say what the reader gives run
+    against each rather than against one each.
     """
     return request.getfixturevalue(request.param)
 
 
-def test_pipeline_layout_can_be_read(pipeline_example_either_zarr_format, wrap_path):
-    folder = pipeline_example_either_zarr_format
+def test_pipeline_layout_can_be_read(pipeline_example_any_form, wrap_path):
+    folder = pipeline_example_any_form
     read_data = get_reader(wrap_path(folder))
     assert callable(read_data), f"Expected to be able to parse data from {folder}"
 
 
+@pytest.fixture(params=[*PIPELINE_EXAMPLES, "legacy"])
+def example_any_layout(request) -> Path:
+    """Each pipeline layout, and the bundled example, as older looptrace laid it out."""
+    if request.param == "legacy":
+        return LEGACY_EXAMPLE
+    return request.getfixturevalue(request.param)
+
+
+def test_each_layout_gives_the_nuclei_and_their_centroids(example_any_layout):
+    """The numbers and centroids drawn, as literals, so that no layout is checked against another.
+
+    A point's first coordinate is the field of view's place on napari's slider,
+    counted from 0: P0001 is 0 and P0002 is 1.
+    """
+    folder = example_any_layout
+    (images, _, _), (masks, _, _), (points, params, _) = get_reader(folder)(folder)  # type: ignore[misc]
+    assert np.shape(images) == (2, 2044, 2048)
+    assert np.shape(masks) == (2, 2044, 2048)
+    properties = cast("dict[str, list[int]]", params["properties"])
+    assert properties["nucleus"] == [*range(1, 23), *range(1, 19)]
+    points = cast("list[list[float]]", points)
+    assert len(points) == 22 + 18
+    assert points[0] == [0, 49.335786212238574, 1047.4457784663052]
+    assert points[21] == [0, 1847.617571884984, 1838.7268370607028]
+    assert points[22] == [1, 147.46094839609484, 47.343793584379355]
+    assert points[-1] == [1, 1759.2978596908442, 1971.8495838287752]
+
+
 def test_pipeline_layout_gives_same_layers_as_legacy_layout(
-    pipeline_example_either_zarr_format,
+    pipeline_example_any_form,
 ):
-    folder = pipeline_example_either_zarr_format
+    folder = pipeline_example_any_form
     observed = get_reader(folder)(folder)  # type: ignore[misc]
     expected = get_reader(LEGACY_EXAMPLE)(LEGACY_EXAMPLE)  # type: ignore[misc]
     assert len(observed) == len(expected)
@@ -144,36 +201,44 @@ def test_pipeline_layout_missing_subfolder_means_data_cannot_be_read(
     assert get_reader(pipeline_example) is None
 
 
-def test_unprefixed_centers_folder_is_preferred_when_both_are_present(pipeline_example):
+@pytest.mark.parametrize(
+    ("preferred", "other"),
+    list(itertools.combinations(NucleiDataSubfolders.CENTERS.names, 2)),
+)
+def test_the_newer_centers_folder_name_is_preferred_when_both_are_present(
+    pipeline_example, preferred, other
+):
     """Which folder wins is only interesting if the centroids drawn differ.
 
     Asserting on `relpath` alone would keep passing if the read stopped
-    consulting it. So the centroids are read first, with only the unprefixed
-    folder present; then a legacy folder is added carrying DIFFERENT centroids,
-    and the read must be unchanged. Shifting y by 500 makes a wrong choice
-    impossible to miss, rather than a rounding difference.
+    consulting it. So the centroids are read first, with only the folder under
+    the newer name present; then a folder under an older name is added carrying
+    DIFFERENT centroids, and the read must be unchanged. Shifting y by 500 makes
+    a wrong choice impossible to miss, rather than a rounding difference.
     """
 
     def centroids() -> list[tuple[float, float]]:
         *_, (points, _, _) = get_reader(pipeline_example)(pipeline_example)  # type: ignore[misc]
         return [(y, x) for _, y, x in cast("list[list[float]]", points)]
 
+    (pipeline_example / NucleiDataSubfolders.CENTERS.value).rename(
+        pipeline_example / preferred
+    )
     expected = centroids()
     assert expected, "No centroid was read at all; the test would prove nothing"
 
-    legacy = pipeline_example / "_nuclear_masks_visualisation"
-    shutil.copytree(pipeline_example / "nuclear_masks_visualisation", legacy)
-    for csv_path in legacy.glob("*.nuclear_masks.csv"):
+    shutil.copytree(pipeline_example / preferred, pipeline_example / other)
+    for csv_path in (pipeline_example / other).glob("*.nuclear_masks.csv"):
         header, *body = csv_path.read_text().splitlines()
         shifted = []
         for row in body:
-            index, label, yc, xc, *rest = row.split(",")
-            shifted.append(",".join([index, label, str(float(yc) + 500), xc, *rest]))
+            nucleus, y, x = row.split(",")
+            shifted.append(",".join([nucleus, str(float(y) + 500), x]))
         csv_path.write_text("\n".join([header, *shifted]) + "\n")
 
     assert (
         NucleiDataSubfolders.CENTERS.relpath(pipeline_example)
-        == pipeline_example / "nuclear_masks_visualisation"
+        == pipeline_example / preferred
     )
     assert centroids() == expected
 

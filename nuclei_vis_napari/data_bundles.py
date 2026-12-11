@@ -42,7 +42,7 @@ class NucleiDataSubfolders(Enum):
 
     IMAGES = "nuc_images"
     MASKS = "nuc_masks"
-    CENTERS = "nuclear_masks_visualisation"
+    CENTERS = "nuclear_masks_visualization"
 
     @classmethod
     def paths_by_fov(cls, p: PathLike) -> dict[str, dict[FieldOfViewFrom1, Path]]:
@@ -115,10 +115,16 @@ class NucleiDataSubfolders(Enum):
     @property
     def names(self) -> tuple[str, ...]:
         """The accepted names for this subfolder, in order of preference."""
-        # Older looptrace wrote the centers folder with an underscore prefix, into the images folder;
-        # the pipeline now publishes it without the prefix, in B03_NUCLEI_SEGMENTATION.
+        # looptrace 0.27.0 publishes the centers folder in B03_NUCLEI_SEGMENTATION as
+        # nuclear_masks_visualization. Earlier versions published it there as
+        # nuclear_masks_visualisation, and older ones wrote it with an underscore
+        # prefix, into the images folder.
         if self is NucleiDataSubfolders.CENTERS:
-            return (self.value, "_" + self.value)
+            return (
+                self.value,
+                "nuclear_masks_visualisation",
+                "_nuclear_masks_visualisation",
+            )
         return (self.value,)
 
     def is_present_within(self, p: PathLike) -> bool:
@@ -128,10 +134,10 @@ class NucleiDataSubfolders(Enum):
     def relpath(self, p: PathLike) -> Path:
         """Give this subfolder's path within the given parent -- the one that EXISTS, where more than one name is accepted.
 
-        Not a pure join: the centers folder has two accepted spellings, so which
+        Not a pure join: the centers folder has three accepted names, so which
         path is correct is a question about the filesystem, and this probes it.
         When none of the accepted names is present -- which is the case worth
-        reporting on -- the preferred spelling is returned, so the caller has a
+        reporting on -- the preferred name is returned, so the caller has a
         path to name in its message even though nothing is there.
         """
         candidates = [Path(p) / name for name in self.names]

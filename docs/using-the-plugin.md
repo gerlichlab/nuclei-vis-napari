@@ -9,8 +9,9 @@ For output of the `looptrace` pipeline, that folder is the nuclei segmentation b
 [PATH_TO_EXPERIMENT]/Analysis_<NNN>_<timestamp>/B03_NUCLEI_SEGMENTATION/
 ├── nuc_images/P0001.zarr ...
 ├── nuc_masks/P0001.zarr ...
-└── nuclear_masks_visualisation/P0001.nuclear_masks.csv ...
+└── nuclear_masks_visualization/P0001.nuclear_masks.csv ...
 ```
+`looptrace` before 0.27.0 named the last folder `nuclear_masks_visualisation`, which works as well.
 Each analysis folder holds its own segmentation (with its own parameters), so drop the `B03_NUCLEI_SEGMENTATION` folder of the particular analysis you want to view.
 
 In general, the name of the folder to drop doesn't matter (e.g., `images_all`, as produced by older versions of `looptrace`, works too), but that folder must...
@@ -18,7 +19,7 @@ In general, the name of the folder to drop doesn't matter (e.g., `images_all`, a
 * contain __three subfolders__ (_note_: there may well be many _more_ contents, but the following three items _must_ be present):
     * `nuc_images`: images (2D), used as input to image segmentation to find nuclei
     * `nuc_masks`: "images" (2D), encoding the subregions of each image deemed to be nuclei. 0 a non-nuclear pixel while positive integer indicates membership of the pixel in a particular nucleus (corresponding to a `nucleus_id` value, or `label` from `looptrace` before 0.27.0, in the corresponding points/labels file for the particular field of view in question).
-    * `nuclear_masks_visualisation` (or `_nuclear_masks_visualisation`, as named by older versions of `looptrace`): table-like files (CSV), for now, with a `nucleus_id` column indicating _which_ nucleus a record represents, and `y_center_px` and `x_center_px` columns giving y- and x-coordinates, respectively, for the centroid of a particular nuclear region. `looptrace` before 0.27.0 named these columns `label`, `yc` and `xc`, and the plugin reads those too. If both names are present, the one without the underscore is used.
+    * `nuclear_masks_visualization` (or `nuclear_masks_visualisation`, as `looptrace` before 0.27.0 named it, or `_nuclear_masks_visualisation`, as named by older versions of `looptrace`): table-like files (CSV), for now, with a `nucleus_id` column indicating _which_ nucleus a record represents, and `y_center_px` and `x_center_px` columns giving y- and x-coordinates, respectively, for the centroid of a particular nuclear region. `looptrace` before 0.27.0 named these columns `label`, `yc` and `xc`, and the plugin reads those too. If more than one of the three names is present, the first in this order is used.
 
 ### What you should see
 A Napari window with a single slider (corresponding to field of view) should result, with three layers with names along the lines of "images" or "max_z_projection", "masks", and "labels". 

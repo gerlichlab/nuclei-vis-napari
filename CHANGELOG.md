@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 * Read the nuclear masks CSVs as looptrace 0.27.0 writes them, as well as those of earlier versions. 0.27.0 renamed the columns, `label` to `nucleus_id` and `yc`, `xc` to `y_center_px`, `x_center_px`, and dropped the unnamed row number before them. The plugin read the first column as the index, which made `nucleus_id` the index, so reading the nuclei raised a `KeyError`. A CSV is now read without an index column, and with whichever of the two sets of names it has; an earlier CSV's row number is read as a column that nothing selects. A CSV with neither set raises a `ValueError` that names the file, its columns and the two sets.
+* Find the nuclear masks CSVs in the folder looptrace 0.27.0 publishes them in, `nuclear_masks_visualization`. The plugin looked only for `nuclear_masks_visualisation`, as looptrace 0.26 named it, and `_nuclear_masks_visualisation`, as older versions did, and so declined a 0.27.0 `B03_NUCLEI_SEGMENTATION` folder. All three names are accepted; if more than one is present, the first in that order is read.
 
 ### Removed
 * `NuclusDataKey`, which named only the columns before looptrace 0.27.0. `NUCLEAR_MASKS_COLUMN_SETS` holds both sets, as `NuclearMasksColumns`, and `read_nuclear_masks_csv` reads a CSV.
