@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [v0.6.0] - 2026-12-11
 
 ### Added
 * Read the nuclear masks CSVs as looptrace 0.27.0 writes them, as well as those of earlier versions. 0.27.0 renamed the columns, `label` to `nucleus_id` and `yc`, `xc` to `y_center_px`, `x_center_px`, and dropped the unnamed row number before them. The plugin read the first column as the index, which made `nucleus_id` the index, so reading the nuclei raised a `KeyError`. A CSV is now read without an index column, and with whichever of the two sets of names it has; an earlier CSV's row number is read as a column that nothing selects. A CSV with neither set raises a `ValueError` that names the file, its columns and the two sets.
