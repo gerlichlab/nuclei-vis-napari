@@ -178,10 +178,7 @@ def test_each_layout_gives_the_nuclei_and_their_centroids(example_any_layout):
     assert points[-1] == [1, 1759.2978596908442, 1971.8495838287752]
 
 
-def test_pipeline_layout_gives_same_layers_as_legacy_layout(
-    pipeline_example_any_form,
-):
-    folder = pipeline_example_any_form
+def _assert_same_layers_as_legacy_layout(folder: Path) -> None:
     observed = get_reader(folder)(folder)  # type: ignore[misc]
     expected = get_reader(LEGACY_EXAMPLE)(LEGACY_EXAMPLE)  # type: ignore[misc]
     assert len(observed) == len(expected)
@@ -191,6 +188,35 @@ def test_pipeline_layout_gives_same_layers_as_legacy_layout(
         assert obs_type == exp_type
         assert obs_params == exp_params
         assert np.array_equal(obs_data, exp_data)
+
+
+def test_pipeline_layout_gives_same_layers_as_legacy_layout(
+    pipeline_example_any_form,
+):
+    _assert_same_layers_as_legacy_layout(pipeline_example_any_form)
+
+
+def test_a_z_extent_group_in_a_mask_store_is_ignored(pipeline_example_zarr_v3):
+    """The masks are shown in 2D, whatever else their store holds.
+
+    For 3D nuclear membership (looptrace issue 519), looptrace keeps each
+    nucleus' extent in z in its field of view's mask store, in a group
+    `z_extent` beside the labels at `0`: the arrays `bottom` and `top`, a slice
+    of the nuclei stack per pixel, NaN outside every nucleus. The plugin shows
+    the 2D masks only, so the group must change nothing it draws.
+    """
+    stores = sorted((pipeline_example_zarr_v3 / "nuc_masks").glob("P*.zarr"))
+    assert stores, "No mask store to add the group to; the test would prove nothing"
+    for store in stores:
+        labels = np.asarray(zarr.open_array(str(store), path="0", mode="r"))
+        labels = labels.reshape(labels.shape[-2:])
+        group = zarr.open_group(str(store), mode="r+").require_group("z_extent")
+        group.attrs["unit"] = "slice of the nuclei stack"
+        for name, z in (("bottom", 3.5), ("top", 9.25)):
+            extent = np.where(labels > 0, z, np.nan).astype(np.float32)
+            group.create_array(name, data=extent)
+        assert _node_type(store / "z_extent" / "top") == "array"
+    _assert_same_layers_as_legacy_layout(pipeline_example_zarr_v3)
 
 
 @pytest.mark.parametrize("subfolder", [m.value for m in NucleiDataSubfolders])
